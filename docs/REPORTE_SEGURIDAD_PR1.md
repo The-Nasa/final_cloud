@@ -6,7 +6,19 @@
 - **Artefactos Crudos de Evidencia en el Repo:**
   - `security/evidence/pr1-assessment/security_audit_pr1.json`
   - `security/evidence/pr1-assessment/sast_ruff_pr1.txt`
+  - `security/evidence/pr1-assessment/01_mapa_geolocalizado.png`
+  - `security/evidence/pr1-assessment/02_pisos_y_departamentos.png`
   - `qa/harness_pr1_functional.json`
+
+---
+
+## 0. Evidencia Visual de la Aplicación en Ejecución (Mapa GPS + Pisos y Departamentos)
+
+### Vista 1 — Explorador Geográfico de Edificios (Leaflet + OpenStreetMap + Filtro Haversine)
+![Mapa Geolocalizado de Edificios](../security/evidence/pr1-assessment/01_mapa_geolocalizado.png)
+
+### Vista 2 — Radiografía Interna por Pisos, Datos del Departamento y Simulador Hipotecario
+![Matriz de Pisos y Ficha Interna del Departamento](../security/evidence/pr1-assessment/02_pisos_y_departamentos.png)
 
 ---
 

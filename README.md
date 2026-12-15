@@ -12,6 +12,12 @@ Aplicación Cloud-Native en microservicios para la venta de departamentos con **
 - **`security/`**: Configuración del WAF `owasp/modsecurity-crs:nginx` y evidencias comparativas (`pr1-assessment/` vs `pr2-mitigated/`).
 - **`infra/`**: IaC con Terraform + Docker Compose + Caddy HTTPS (`sslip.io`) para despliegue en AWS EC2.
 
+## Vistas de la Aplicación (Mapa Geográfico + Departamentos por Piso)
+
+| Mapa Interactivo GPS (Leaflet + Haversine) | Radiografía Interna por Pisos y Cotizador |
+| :---: | :---: |
+| ![Mapa GPS](security/evidence/pr1-assessment/01_mapa_geolocalizado.png) | ![Pisos y Departamentos](security/evidence/pr1-assessment/02_pisos_y_departamentos.png) |
+
 ## Flujo de Entrega en Dos Pull Requests
 
 1. **Pull Request #1 (`feat/app-and-security-evidence` → `main`):** Construcción completa guiada por specs + arnés funcional al 100% + ejecución y evidencias de las pruebas de seguridad sobre la línea base inicial (`docs/REPORTE_SEGURIDAD_PR1.md`).
