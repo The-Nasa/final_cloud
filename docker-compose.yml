@@ -1,0 +1,82 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: domusgeo-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-domusgeo}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-domusgeo_local_dev_pw}
+      POSTGRES_DB: postgres
+    volumes:
+      - pgdata_domusgeo:/var/lib/postgresql/data
+      - ./gateway/init-multi-db.sql:/docker-entrypoint-initdb.d/init-multi-db.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-domusgeo} -d postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  auth-service:
+    build:
+      context: ./services/auth-service
+    container_name: domusgeo-auth
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql+psycopg2://${POSTGRES_USER:-domusgeo}:${POSTGRES_PASSWORD:-domusgeo_local_dev_pw}@postgres:5432/auth_db
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:-domusgeo-local-jwt-secret-key-0123456789abcdef}
+      INTERNAL_SERVICE_TOKEN: ${INTERNAL_SERVICE_TOKEN:-domusgeo-internal-svc-token-dev}
+
+  catalog-geo-service:
+    build:
+      context: ./services/catalog-geo-service
+    container_name: domusgeo-catalog-geo
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql+psycopg2://${POSTGRES_USER:-domusgeo}:${POSTGRES_PASSWORD:-domusgeo_local_dev_pw}@postgres:5432/catalog_geo_db
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:-domusgeo-local-jwt-secret-key-0123456789abcdef}
+      INTERNAL_SERVICE_TOKEN: ${INTERNAL_SERVICE_TOKEN:-domusgeo-internal-svc-token-dev}
+
+  sales-service:
+    build:
+      context: ./services/sales-service
+    container_name: domusgeo-sales
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      catalog-geo-service:
+        condition: service_started
+    environment:
+      DATABASE_URL: postgresql+psycopg2://${POSTGRES_USER:-domusgeo}:${POSTGRES_PASSWORD:-domusgeo_local_dev_pw}@postgres:5432/sales_db
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:-domusgeo-local-jwt-secret-key-0123456789abcdef}
+      CATALOG_GEO_SERVICE_URL: http://catalog-geo-service:8000
+      INTERNAL_SERVICE_TOKEN: ${INTERNAL_SERVICE_TOKEN:-domusgeo-internal-svc-token-dev}
+
+  frontend:
+    build:
+      context: ./services/frontend
+    container_name: domusgeo-frontend
+    restart: unless-stopped
+
+  gateway:
+    image: nginx:1.27-alpine
+    container_name: domusgeo-gateway
+    restart: unless-stopped
+    depends_on:
+      - auth-service
+      - catalog-geo-service
+      - sales-service
+      - frontend
+    ports:
+      - "8080:80"
+    volumes:
+      - ./gateway/nginx.conf:/etc/nginx/nginx.conf:ro
+
+volumes:
+  pgdata_domusgeo:

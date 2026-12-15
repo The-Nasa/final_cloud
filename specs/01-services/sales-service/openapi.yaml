@@ -1,0 +1,88 @@
+openapi: 3.1.0
+info:
+  title: DomusGeo Sales & Reservations Service API
+  version: 1.0.0
+  description: Microservicio de simulación hipotecaria, visitas, reservas y ventas de departamentos.
+paths:
+  /healthz:
+    get:
+      summary: Liveness probe
+      responses:
+        "200":
+          description: Service alive
+  /readyz:
+    get:
+      summary: Readiness probe
+      responses:
+        "200":
+          description: Database ready
+  /api/sales/healthz:
+    get:
+      summary: Gateway liveness probe
+      responses:
+        "200":
+          description: Service alive
+  /api/sales/readyz:
+    get:
+      summary: Gateway readiness probe
+      responses:
+        "200":
+          description: Database ready
+  /api/sales/quote:
+    post:
+      summary: Simular cuota hipotecaria y mantenimiento de un departamento (RF-14)
+      responses:
+        "200":
+          description: Cotización calculada
+  /api/sales/visits:
+    get:
+      summary: Listar visitas agendadas (RF-15)
+      responses:
+        "200":
+          description: Lista de visitas
+    post:
+      summary: Agendar visita presencial o virtual (RF-15)
+      responses:
+        "201":
+          description: Visita registrada
+  /api/sales/reservations:
+    get:
+      summary: Listar reservas y contratos (RF-16, RF-17)
+      responses:
+        "200":
+          description: Lista de reservas
+    post:
+      summary: Crear reserva/separación de departamento disponible (RF-16)
+      responses:
+        "201":
+          description: Departamento reservado
+        "409":
+          description: Departamento no disponible
+  /api/sales/reservations/{reservation_id}:
+    get:
+      summary: Consultar detalle de contrato de reserva (RF-16, RF-17)
+      parameters:
+        - name: reservation_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Contrato de reserva
+        "403":
+          description: Acceso denegado por ownership
+        "404":
+          description: Reserva no encontrada
+  /api/sales/reservations/{reservation_id}/status:
+    patch:
+      summary: Confirmar venta definitiva o cancelar reserva (RF-17)
+      parameters:
+        - name: reservation_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Estado comercial actualizado

@@ -1,0 +1,117 @@
+{
+  "timestamp_utc": "2026-12-15T20:43:30.447222+00:00",
+  "base_url": "http://localhost:8080",
+  "mode": "security-audit (PR #1)",
+  "all_controls_mitigated": false,
+  "gate_passed": true,
+  "summary": {
+    "controls_total": 6,
+    "controls_passed": 0,
+    "controls_failed": 6,
+    "sast_findings": 2
+  },
+  "sast": {
+    "tool": "ruff --select S (Bandit SAST rules)",
+    "passed": false,
+    "findings_count": 2,
+    "findings": [
+      {
+        "code": "S110",
+        "message": "`try`-`except`-`pass` detected, consider logging the exception",
+        "file": "services/auth-service/app/main.py",
+        "line": 87
+      },
+      {
+        "code": "S104",
+        "message": "Possible binding to all interfaces",
+        "file": "services/auth-service/app/main.py",
+        "line": 201
+      }
+    ]
+  },
+  "controls": [
+    {
+      "id": "SEC-01",
+      "owasp": "API1:2023 - Broken Object Level Authorization (BOLA/IDOR)",
+      "cvss_v31": 8.1,
+      "severity": "HIGH",
+      "endpoint": "GET /api/sales/reservations/72b0fb72-3a2d-42b9-a752-08c4d2d54562",
+      "expected_status": 403,
+      "actual_status": 200,
+      "pii_exposed_to_other_buyer": true,
+      "passed": false,
+      "evidence": "BRECHA DETECTADA: Comprador B accedió al contrato privado de Comprador A (HTTP 200, PII expuesta=True)."
+    },
+    {
+      "id": "SEC-02",
+      "owasp": "API5:2023 - Broken Function Level Authorization (BFLA)",
+      "cvss_v31": 7.5,
+      "severity": "HIGH",
+      "endpoint": "PATCH /api/catalog/apartments/09155469-d6de-4e26-ae76-ada848ce70e5/status",
+      "expected_status": 403,
+      "actual_status": 200,
+      "passed": false,
+      "evidence": "BRECHA DETECTADA: Usuario con rol 'buyer' modificó estado de inventario administrativo (HTTP 200)."
+    },
+    {
+      "id": "SEC-03",
+      "owasp": "API3:2023 - Broken Object Property Level Authorization (Mass Assignment)",
+      "cvss_v31": 8.8,
+      "severity": "HIGH",
+      "endpoint": "POST /api/auth/register",
+      "expected_status": 422,
+      "actual_status": 201,
+      "privileged_role_accepted": true,
+      "passed": false,
+      "evidence": "BRECHA DETECTADA: Endpoint aceptó atributos privilegiados/extra sin rechazar (HTTP 201, rol_admin=True)."
+    },
+    {
+      "id": "SEC-04",
+      "owasp": "API2/API4:2023 - Unrestricted Login Attempts / Missing Rate Limiting",
+      "cvss_v31": 6.5,
+      "severity": "MEDIUM",
+      "endpoint": "POST /api/auth/login",
+      "expected_status": 429,
+      "observed_statuses": [
+        401,
+        401,
+        401,
+        401,
+        401,
+        401,
+        401
+      ],
+      "retry_after_header": false,
+      "passed": false,
+      "evidence": "BRECHA DETECTADA: 7 intentos fallidos consecutivos sin control de tasa 429 (secuencia=[401, 401, 401, 401, 401, 401, 401])."
+    },
+    {
+      "id": "SEC-05",
+      "owasp": "A03:2021 - Unvalidated Dynamic Filter & Unsanitized Markup / Missing CSP",
+      "cvss_v31": 7.3,
+      "severity": "HIGH",
+      "endpoint": "GET /api/catalog/apartments?sort_by=... & POST /api/catalog/buildings/{id}/inquiries",
+      "sort_whitelist_status": 200,
+      "csp_present": false,
+      "raw_markup_stored": true,
+      "passed": false,
+      "evidence": "BRECHA DETECTADA: sort_by no restringido (HTTP 200), CSP presente=False, markup sin sanitizar=True."
+    },
+    {
+      "id": "SEC-06",
+      "owasp": "API8:2023 - Security Misconfiguration (Headers, Wildcard CORS & Perimeter WAF)",
+      "cvss_v31": 6.1,
+      "severity": "MEDIUM",
+      "endpoint": "GET /api/catalog/healthz",
+      "headers_observed": {
+        "x-content-type-options": "",
+        "x-frame-options": "",
+        "referrer-policy": "",
+        "access-control-allow-origin": "*"
+      },
+      "waf_overlay_present": false,
+      "passed": false,
+      "evidence": "BRECHA DETECTADA: Headers OK=False, CORS seguro=False (ACAO='*'), WAF configurado=False."
+    }
+  ]
+}

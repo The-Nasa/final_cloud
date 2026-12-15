@@ -1,0 +1,3 @@
+CREATE DATABASE auth_db;
+CREATE DATABASE catalog_geo_db;
+CREATE DATABASE sales_db;
