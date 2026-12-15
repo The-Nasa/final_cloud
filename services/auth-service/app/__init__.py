@@ -1,0 +1,1 @@
+"""DomusGeo Auth Service package."""

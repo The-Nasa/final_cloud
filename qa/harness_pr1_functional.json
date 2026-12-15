@@ -1,0 +1,168 @@
+{
+  "mode": "full",
+  "passed": true,
+  "checks": [
+    {
+      "check": "preflight",
+      "passed": true,
+      "missing": []
+    },
+    {
+      "check": "secrets",
+      "passed": true,
+      "findings_count": 0,
+      "findings": []
+    },
+    {
+      "check": "rf_traceability",
+      "passed": true,
+      "expected_rfs_count": 18,
+      "errors": []
+    },
+    {
+      "check": "openapi",
+      "compare_code": true,
+      "passed": true,
+      "services": [
+        {
+          "service": "auth-service",
+          "passed": true,
+          "operations_count": 8,
+          "errors": []
+        },
+        {
+          "service": "catalog-geo-service",
+          "passed": true,
+          "operations_count": 15,
+          "errors": []
+        },
+        {
+          "service": "sales-service",
+          "passed": true,
+          "operations_count": 11,
+          "errors": []
+        }
+      ],
+      "errors": []
+    },
+    {
+      "check": "tasks",
+      "passed": true,
+      "errors": [],
+      "files": [
+        {
+          "file": "auth-service.tasks.md",
+          "total": 4,
+          "done": 4,
+          "in_progress": 0,
+          "pending": 0,
+          "completion_pct": 100.0,
+          "remaining_items": []
+        },
+        {
+          "file": "catalog-geo-service.tasks.md",
+          "total": 5,
+          "done": 5,
+          "in_progress": 0,
+          "pending": 0,
+          "completion_pct": 100.0,
+          "remaining_items": []
+        },
+        {
+          "file": "MASTER_BOARD.md",
+          "total": 10,
+          "done": 6,
+          "in_progress": 1,
+          "pending": 3,
+          "completion_pct": 60.0,
+          "remaining_items": [
+            "L9 [/]: Construir `frontend` React + Tailwind + Mapa Leaflet + Matriz de Pisos",
+            "L10 [ ]: Validar stack completo en Docker Compose y suite E2E (`--mode full`)",
+            "L11 [ ]: Generar evidencias de seguridad (`--mode security-audit`) y publicar Pull Request #1",
+            "L12 [ ]: Mitigar vulnerabilidades (`SEC-01..SEC-06`), integrar WAF ModSecurity, verificar AWS EC2 HTTPS y abrir Pull Request #2"
+          ]
+        },
+        {
+          "file": "sales-and-frontend.tasks.md",
+          "total": 4,
+          "done": 4,
+          "in_progress": 0,
+          "pending": 0,
+          "completion_pct": 100.0,
+          "remaining_items": []
+        },
+        {
+          "file": "security-and-cloud.tasks.md",
+          "total": 4,
+          "done": 1,
+          "in_progress": 0,
+          "pending": 3,
+          "completion_pct": 25.0,
+          "remaining_items": [
+            "L4 [ ]: Ejecutar auditoría de línea base y guardar evidencias PR #1 (`security/evidence/pr1-assessment/` + `docs/REPORTE_SEGURIDAD_PR1.md`)",
+            "L5 [ ]: Remediación integral `SEC-01..SEC-06` + WAF `owasp/modsecurity-crs:nginx` y evidencias PR #2",
+            "L6 [ ]: Aprovisionar y verificar despliegue en AWS EC2 con HTTPS (`infra/terraform/` + `Caddy sslip.io`)"
+          ]
+        }
+      ],
+      "totals": {
+        "total": 27,
+        "done": 20,
+        "in_progress": 1,
+        "pending": 6,
+        "completion_pct": 74.1
+      }
+    },
+    {
+      "check": "boundaries",
+      "passed": true,
+      "services": [
+        {
+          "service": "auth-service",
+          "passed": true,
+          "errors": []
+        },
+        {
+          "service": "catalog-geo-service",
+          "passed": true,
+          "errors": []
+        },
+        {
+          "service": "sales-service",
+          "passed": true,
+          "errors": []
+        }
+      ],
+      "errors": []
+    },
+    {
+      "check": "unit_tests",
+      "passed": true,
+      "services": [
+        {
+          "service": "auth-service",
+          "passed": true,
+          "summary": "3 passed, 1 warning in 4.99s",
+          "tail": ""
+        },
+        {
+          "service": "catalog-geo-service",
+          "passed": true,
+          "summary": "3 passed, 1 warning in 2.90s",
+          "tail": ""
+        },
+        {
+          "service": "sales-service",
+          "passed": true,
+          "summary": "1 passed, 1 warning in 2.36s",
+          "tail": ""
+        }
+      ]
+    },
+    {
+      "check": "e2e",
+      "passed": true,
+      "output": "[HARNESS:E2E] PASS — 16 pasos verificados contra http://localhost:8080\n  [OK] readyz_auth (status=200)\n  [OK] readyz_catalog (status=200)\n  [OK] readyz_sales (status=200)\n  [OK] frontend_spa_served (status=200)\n  [OK] buildings_seeded_with_gps (count=5)\n  [OK] building_has_gps_coordinates (lat=-12.0875, lng=-76.9682)\n  [OK] haversine_radius_filter (matches=3)\n  [OK] building_floor_matrix (floors=4)\n  [OK] available_apartments_search (available=18)\n  [OK] mortgage_simulator_quote (monthly=677.06)\n  [OK] buyer_registration (status=201)\n  [OK] buyer_jwt_login (status=200)\n  [OK] schedule_visit (status=201)\n  [OK] create_reservation (status=201)\n  [OK] apartment_locked_reserved (state=RESERVED)\n  [OK] anti_double_booking_409 (status=409)"
+    }
+  ]
+}

@@ -1,0 +1,19 @@
+version: "1.0"
+project: DomusGeo
+acceptance_scenarios:
+  - id: ACC-01
+    title: Busqueda geoespacial de edificios por coordenadas GPS y radio en km
+    rfs: [RF-05, RF-06, RF-07]
+    expected: Solo retorna edificios dentro del radio Haversine solicitado con distance_km calculado.
+  - id: ACC-02
+    title: Exploracion interna de departamentos por piso dentro de un edificio
+    rfs: [RF-09, RF-10, RF-11]
+    expected: Retorna todos los pisos del edificio con unidades, orientacion, tipologia, m2 y estado.
+  - id: ACC-03
+    title: Simulacion hipotecaria y reserva atomica anti-doble-venta
+    rfs: [RF-13, RF-14, RF-16, RF-17]
+    expected: Primera reserva pasa unidad a RESERVED (201); segundo intento simultaneo recibe 409 Conflict.
+  - id: ACC-04
+    title: Evaluacion y mitigacion de controles OWASP API Security Top 10
+    rfs: [RF-02, RF-03, RF-08, RF-12, RF-16, RF-17]
+    expected: PR #1 registra evidencia de brechas en SEC-01..SEC-06; PR #2 aprueba 6/6 controles y 0 alertas SAST.

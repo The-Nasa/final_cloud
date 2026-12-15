@@ -1,0 +1,20 @@
+﻿services\auth-service\app\main.py:87:5: S110 `try`-`except`-`pass` detected, consider logging the exception
+   |
+85 |                   )
+86 |           db.commit()
+87 |       except Exception:
+   |  _____^
+88 | |         pass
+   | |____________^ S110
+89 |       finally:
+90 |           db.close()
+   |
+
+services\auth-service\app\main.py:201:27: S104 Possible binding to all interfaces
+    |
+200 | if __name__ == "__main__":
+201 |     uvicorn.run(app, host="0.0.0.0", port=8000)
+    |                           ^^^^^^^^^ S104
+    |
+
+Found 2 errors.

@@ -1,0 +1,66 @@
+openapi: 3.1.0
+info:
+  title: DomusGeo Auth Service API
+  version: 1.0.0
+  description: Microservicio de identidad, JWT y RBAC para DomusGeo.
+paths:
+  /healthz:
+    get:
+      summary: Liveness probe
+      responses:
+        "200":
+          description: Service alive
+  /readyz:
+    get:
+      summary: Readiness probe
+      responses:
+        "200":
+          description: Database ready
+  /api/auth/healthz:
+    get:
+      summary: Gateway liveness probe
+      responses:
+        "200":
+          description: Service alive
+  /api/auth/readyz:
+    get:
+      summary: Gateway readiness probe
+      responses:
+        "200":
+          description: Database ready
+  /api/auth/register:
+    post:
+      summary: Registro de usuario comprador (RF-01)
+      responses:
+        "201":
+          description: Usuario registrado
+        "409":
+          description: Correo duplicado
+        "422":
+          description: Error de validación
+  /api/auth/login:
+    post:
+      summary: Inicio de sesión JWT (RF-02)
+      responses:
+        "200":
+          description: Token JWT emitido
+        "401":
+          description: Credenciales inválidas
+        "429":
+          description: Límite de intentos excedido
+  /api/auth/me:
+    get:
+      summary: Perfil del usuario autenticado (RF-04)
+      responses:
+        "200":
+          description: Perfil actual
+        "401":
+          description: No autenticado
+  /api/auth/users:
+    get:
+      summary: Directorio de usuarios (RF-03, RF-04)
+      responses:
+        "200":
+          description: Lista de usuarios
+        "403":
+          description: Rol insuficiente

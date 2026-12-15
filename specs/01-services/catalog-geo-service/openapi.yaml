@@ -1,0 +1,141 @@
+openapi: 3.1.0
+info:
+  title: DomusGeo Catalog & Geospatial Service API
+  version: 1.0.0
+  description: Microservicio de edificios geolocalizados, búsqueda GPS Haversine y departamentos internos por piso.
+paths:
+  /healthz:
+    get:
+      summary: Liveness probe
+      responses:
+        "200":
+          description: Service alive
+  /readyz:
+    get:
+      summary: Readiness probe
+      responses:
+        "200":
+          description: Database ready
+  /api/catalog/healthz:
+    get:
+      summary: Gateway liveness probe
+      responses:
+        "200":
+          description: Service alive
+  /api/catalog/readyz:
+    get:
+      summary: Gateway readiness probe
+      responses:
+        "200":
+          description: Database ready
+  /api/catalog/buildings:
+    get:
+      summary: Listar y filtrar edificios por GPS, radio km, bounding box o distrito (RF-05, RF-06, RF-07)
+      responses:
+        "200":
+          description: Lista geolocalizada de edificios
+    post:
+      summary: Registrar un nuevo edificio geolocalizado (RF-05, RF-06)
+      responses:
+        "201":
+          description: Edificio creado
+  /api/catalog/buildings/{building_id}:
+    get:
+      summary: Detalle de un edificio con ubicación geográfica y métricas de unidades (RF-05, RF-06)
+      parameters:
+        - name: building_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Detalle del edificio
+        "404":
+          description: Edificio no encontrado
+  /api/catalog/buildings/{building_id}/floors:
+    get:
+      summary: Matriz piso por piso de departamentos dentro del edificio (RF-11)
+      parameters:
+        - name: building_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Estructura de pisos y departamentos internos
+  /api/catalog/buildings/{building_id}/inquiries:
+    get:
+      summary: Listar consultas/comentarios del edificio (RF-08)
+      parameters:
+        - name: building_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Consultas registradas
+    post:
+      summary: Publicar consulta sobre el edificio (RF-08)
+      parameters:
+        - name: building_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "201":
+          description: Consulta creada
+  /api/catalog/apartments:
+    get:
+      summary: Buscador multicriterio de departamentos en edificios (RF-09, RF-10, RF-12)
+      responses:
+        "200":
+          description: Lista de departamentos
+    post:
+      summary: Crear departamento dentro de un edificio (RF-09, RF-10)
+      responses:
+        "201":
+          description: Departamento creado
+  /api/catalog/apartments/{apartment_id}:
+    get:
+      summary: Ficha completa del departamento y ubicación de su edificio (RF-09, RF-10)
+      parameters:
+        - name: apartment_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Detalle del departamento
+        "404":
+          description: No encontrado
+  /api/catalog/apartments/{apartment_id}/status:
+    patch:
+      summary: Actualizar estado comercial de un departamento (RF-13)
+      parameters:
+        - name: apartment_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Estado actualizado
+  /api/catalog/internal/apartments/{apartment_id}/transition:
+    post:
+      summary: Transición atómica interna invocada por sales-service (RF-13, RF-16, RF-17)
+      parameters:
+        - name: apartment_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Transición aplicada
+        "409":
+          description: Conflicto de disponibilidad
