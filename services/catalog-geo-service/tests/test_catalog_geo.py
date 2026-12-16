@@ -101,3 +101,32 @@ def test_internal_atomic_transition_prevents_double_reservation():
             json={"expected_current_status": "AVAILABLE", "target_status": "RESERVED"},
         )
         assert conflict.status_code == 409
+
+
+def test_sec02_bfla_and_sec05_whitelist_and_plain_text():
+    buyer_token = _make_token("buyer")
+    with TestClient(app) as client:
+        apt = client.get("/api/catalog/apartments").json()[0]
+        # SEC-02: Buyer cannot mutate apartment inventory status
+        forbidden = client.patch(
+            f"/api/catalog/apartments/{apt['id']}/status",
+            headers={"Authorization": f"Bearer {buyer_token}"},
+            json={"status": "SOLD"},
+        )
+        assert forbidden.status_code == 403
+
+        # SEC-05: Unlisted sort_by rejected with 422
+        bad_sort = client.get("/api/catalog/apartments", params={"sort_by": "unknown_column"})
+        assert bad_sort.status_code == 422
+
+        # SEC-05: HTML markup rejected in building inquiry
+        bld = client.get("/api/catalog/buildings").json()[0]
+        bad_inq = client.post(
+            f"/api/catalog/buildings/{bld['id']}/inquiries",
+            json={
+                "author_name": "Visitante",
+                "author_email": "visitante@domusgeo.pe",
+                "comment": "Texto con <tag> no permitido",
+            },
+        )
+        assert bad_inq.status_code == 422

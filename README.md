@@ -21,4 +21,21 @@ Aplicación Cloud-Native en microservicios para la venta de departamentos con **
 ## Flujo de Entrega en Dos Pull Requests
 
 1. **Pull Request #1 (`feat/app-and-security-evidence` → `main`):** Construcción completa guiada por specs + arnés funcional al 100% + ejecución y evidencias de las pruebas de seguridad sobre la línea base inicial (`docs/REPORTE_SEGURIDAD_PR1.md`).
-2. **Pull Request #2 (`fix/security-mitigations` → `main`):** Mitigación integral de las vulnerabilidades en código + activación del WAF OWASP CRS + retest al 100% en el Security Gate (`docs/REPORTE_MITIGACION_PR2.md`) + despliegue verificado en AWS EC2 HTTPS.
+2. **Pull Request #2 (`fix/security-mitigations` → `main`):** Mitigación integral de las vulnerabilidades en código + activación del WAF OWASP CRS + retest al 100% en el Security Gate (`docs/REPORTE_MITIGACION_PR2.md`) + despliegue verificado en AWS EC2 HTTPS (`deploy/DEPLOY_RESULT.md` → **https://18-216-95-189.sslip.io**).
+
+## Ejecución Rápida Local (Con Defensa en Profundidad + WAF OWASP CRS)
+
+```powershell
+docker compose -f docker-compose.yml -f docker-compose.security.yml up -d --build
+.\.venv\Scripts\python.exe harness\run_harness.py --mode security-gate --require-tasks-complete
+```
+
+## Despliegue y Limpieza en AWS EC2 (`us-east-2`, perfil `eks-admin`)
+
+```powershell
+# Levantar instancia EC2 + Docker Compose + WAF ModSecurity + Caddy HTTPS (sslip.io)
+powershell -ExecutionPolicy Bypass -File .\infra\up.ps1
+
+# Destruir toda la infraestructura AWS a costo $0.00 al finalizar la presentación
+powershell -ExecutionPolicy Bypass -File .\infra\destroy.ps1
+```

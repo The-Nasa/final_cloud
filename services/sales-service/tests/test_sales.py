@@ -107,3 +107,19 @@ def test_mortgage_quote_visits_and_reservation_lifecycle(monkeypatch):
         assert conf.status_code == 200
         assert conf.json()["status"] == "CONFIRMED"
         assert fake_state["status"] == "SOLD"
+
+        # SEC-01: Another buyer cannot read buyer-1's private reservation contract (403 Forbidden)
+        other_buyer_token = _make_token("buyer-2", "buyer")
+        bola = client.get(
+            f"/api/sales/reservations/{res_id}",
+            headers={"Authorization": f"Bearer {other_buyer_token}"},
+        )
+        assert bola.status_code == 403
+
+        # SEC-03: Client-supplied agreed_price_usd override rejected by extra="forbid" (422)
+        price_override = client.post(
+            "/api/sales/reservations",
+            headers={"Authorization": f"Bearer {buyer_token}"},
+            json={"apartment_id": "apt-802", "reservation_fee_usd": 1500.0, "agreed_price_usd": 100.0},
+        )
+        assert price_override.status_code == 422

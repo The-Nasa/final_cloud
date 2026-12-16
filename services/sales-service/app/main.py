@@ -1,4 +1,4 @@
-"""DomusGeo Sales & Reservations Microservice (RF-14..RF-17)."""
+"""DomusGeo Sales & Reservations Microservice — Hardened Ownership, Strict DTOs & Headers (PR #2)."""
 from __future__ import annotations
 
 from contextlib import asynccontextmanager
@@ -6,13 +6,14 @@ import os
 from typing import Literal
 import uuid
 
-from fastapi import Depends, FastAPI, HTTPException, status
+from fastapi import Depends, FastAPI, HTTPException, Request, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from jose import JWTError, jwt
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import text
 from sqlalchemy.orm import Session
+from starlette.middleware.base import BaseHTTPMiddleware
 
 from app import catalog_client
 from app.database import Base, engine, get_db
@@ -20,8 +21,28 @@ from app.models import Reservation, Visit
 
 JWT_SECRET_KEY = os.getenv("JWT_SECRET_KEY", "dev-secret-change-me-in-production-0123456789")
 JWT_ALGORITHM = os.getenv("JWT_ALGORITHM", "HS256")
+CORS_ALLOWED_ORIGINS = [
+    o.strip()
+    for o in os.getenv("CORS_ALLOWED_ORIGINS", "http://localhost:8080,http://localhost:5173").split(",")
+    if o.strip() and o.strip() != "*"
+]
 
 bearer_scheme = HTTPBearer(auto_error=False)
+
+
+class SecurityHeadersMiddleware(BaseHTTPMiddleware):
+    async def dispatch(self, request: Request, call_next):
+        response = await call_next(request)
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        response.headers["X-Frame-Options"] = "DENY"
+        response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+        response.headers["Permissions-Policy"] = "geolocation=(self), microphone=(), camera=()"
+        response.headers["Cache-Control"] = "no-store"
+        response.headers["Content-Security-Policy"] = (
+            "default-src 'self'; img-src 'self' data: https:; "
+            "style-src 'self' 'unsafe-inline' https://unpkg.com; script-src 'self'; connect-src 'self'"
+        )
+        return response
 
 
 def get_current_claims(creds: HTTPAuthorizationCredentials | None = Depends(bearer_scheme)) -> dict:
@@ -34,6 +55,8 @@ def get_current_claims(creds: HTTPAuthorizationCredentials | None = Depends(bear
 
 
 class QuoteRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     apartment_id: str
     down_payment_pct: float = Field(default=20.0, ge=5.0, le=90.0)
     annual_rate_pct: float = Field(default=8.5, ge=1.0, le=30.0)
@@ -41,6 +64,8 @@ class QuoteRequest(BaseModel):
 
 
 class VisitCreateRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     apartment_id: str
     visit_mode: Literal["IN_PERSON", "VIRTUAL"] = "IN_PERSON"
     scheduled_date: str = Field(..., min_length=8, max_length=32)
@@ -48,16 +73,19 @@ class VisitCreateRequest(BaseModel):
 
 
 class ReservationCreateRequest(BaseModel):
+    # Mitigación SEC-03 (PR #2): extra="forbid" y precio calculado exclusivamente en servidor
+    model_config = ConfigDict(extra="forbid")
+
     apartment_id: str
     reservation_fee_usd: float = Field(default=1500.0, ge=500.0, le=50000.0)
     financing_years: int = Field(default=20, ge=5, le=30)
     down_payment_pct: float = Field(default=20.0, ge=5.0, le=90.0)
     notes: str = Field(default="", max_length=400)
-    # Baseline PR #1: optional client-supplied price override without extra="forbid" (SEC-03)
-    agreed_price_usd: float | None = None
 
 
 class ReservationStatusPatch(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     status: Literal["CONFIRMED", "CANCELLED"]
 
 
@@ -69,13 +97,13 @@ async def lifespan(_: FastAPI):
 
 app = FastAPI(title="DomusGeo Sales & Reservations Service API", version="1.0.0", lifespan=lifespan)
 
-# Baseline PR #1: permissive wildcard CORS without SecurityHeadersMiddleware (SEC-06)
+app.add_middleware(SecurityHeadersMiddleware)
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=CORS_ALLOWED_ORIGINS,
     allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_methods=["GET", "POST", "PATCH", "OPTIONS"],
+    allow_headers=["Authorization", "Content-Type", "X-Correlation-ID"],
 )
 
 
@@ -227,7 +255,6 @@ def create_reservation(
     )
 
     listed_price = float(apt["price_usd"])
-    final_price = float(payload.agreed_price_usd) if payload.agreed_price_usd is not None else listed_price
     bld_name = (apt.get("building") or {}).get("name", "Edificio DomusGeo")
     unit_label = f"{apt['tower']} · Piso {apt['floor']} · Dpto {apt['unit_number']}"
     contract_code = f"DMG-2026-{uuid.uuid4().hex[:6].upper()}"
@@ -244,7 +271,7 @@ def create_reservation(
         buyer_document=str(claims.get("document_id") or "00000000"),
         buyer_phone=str(claims.get("phone") or "+51900000000"),
         listed_price_usd=listed_price,
-        agreed_price_usd=final_price,
+        agreed_price_usd=listed_price,
         reservation_fee_usd=payload.reservation_fee_usd,
         financing_years=payload.financing_years,
         down_payment_pct=payload.down_payment_pct,
@@ -268,13 +295,18 @@ def list_reservations(claims: dict = Depends(get_current_claims), db: Session = 
 @app.get("/api/sales/reservations/{reservation_id}")
 def get_reservation_detail(
     reservation_id: str,
-    # Baseline PR #1: checks JWT validity, but omits ownership check (res.buyer_id == claims["sub"]) -> SEC-01 BOLA
-    _claims: dict = Depends(get_current_claims),
+    claims: dict = Depends(get_current_claims),
     db: Session = Depends(get_db),
 ) -> dict:
     res = db.query(Reservation).filter(Reservation.id == reservation_id).first()
     if not res:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Contrato de reserva no encontrado")
+    # Mitigación SEC-01 (PR #2): Verificación estricta de ownership anti-BOLA/IDOR
+    if claims.get("role") not in {"admin", "agent"} and res.buyer_id != str(claims.get("sub")):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Acceso denegado: no eres el propietario de este contrato de reserva",
+        )
     return _serialize_reservation(res)
 
 
