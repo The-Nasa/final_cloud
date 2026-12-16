@@ -9,4 +9,4 @@
 - [x] Construir `frontend` React + Tailwind + Mapa Leaflet + Matriz de Pisos
 - [x] Validar stack completo en Docker Compose y suite E2E (`--mode full`)
 - [x] Generar evidencias de seguridad (`--mode security-audit`) y publicar Pull Request #1
-- [ ] Mitigar vulnerabilidades (`SEC-01..SEC-06`), integrar WAF ModSecurity, verificar AWS EC2 HTTPS y abrir Pull Request #2
+- [x] Mitigar vulnerabilidades (`SEC-01..SEC-06`), integrar WAF ModSecurity, verificar AWS EC2 HTTPS y abrir Pull Request #2

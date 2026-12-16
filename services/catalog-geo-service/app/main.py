@@ -1,4 +1,4 @@
-"""DomusGeo Catalog & Geospatial Microservice (RF-05..RF-13)."""
+"""DomusGeo Catalog & Geospatial Microservice — Hardened RBAC, Whitelists & Headers (PR #2)."""
 from __future__ import annotations
 
 from contextlib import asynccontextmanager
@@ -7,13 +7,14 @@ import math
 import os
 from typing import Literal
 
-from fastapi import Depends, FastAPI, Header, HTTPException, Query, status
+from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from jose import JWTError, jwt
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 from sqlalchemy import text
 from sqlalchemy.orm import Session
+from starlette.middleware.base import BaseHTTPMiddleware
 
 from app.database import Base, SessionLocal, engine, get_db
 from app.models import Apartment, Building, BuildingInquiry
@@ -22,8 +23,27 @@ from app.seed import seed_catalog_data
 JWT_SECRET_KEY = os.getenv("JWT_SECRET_KEY", "dev-secret-change-me-in-production-0123456789")
 JWT_ALGORITHM = os.getenv("JWT_ALGORITHM", "HS256")
 INTERNAL_SERVICE_TOKEN = os.getenv("INTERNAL_SERVICE_TOKEN", "domusgeo-internal-svc-token-dev")
+CORS_ALLOWED_ORIGINS = [
+    o.strip()
+    for o in os.getenv("CORS_ALLOWED_ORIGINS", "http://localhost:8080,http://localhost:5173").split(",")
+    if o.strip() and o.strip() != "*"
+]
 
 bearer_scheme = HTTPBearer(auto_error=False)
+
+
+class SecurityHeadersMiddleware(BaseHTTPMiddleware):
+    async def dispatch(self, request: Request, call_next):
+        response = await call_next(request)
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        response.headers["X-Frame-Options"] = "DENY"
+        response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+        response.headers["Permissions-Policy"] = "geolocation=(self), microphone=(), camera=()"
+        response.headers["Content-Security-Policy"] = (
+            "default-src 'self'; img-src 'self' data: https:; "
+            "style-src 'self' 'unsafe-inline' https://unpkg.com; script-src 'self'; connect-src 'self'"
+        )
+        return response
 
 
 def get_current_claims(creds: HTTPAuthorizationCredentials | None = Depends(bearer_scheme)) -> dict:
@@ -33,6 +53,15 @@ def get_current_claims(creds: HTTPAuthorizationCredentials | None = Depends(bear
         return jwt.decode(creds.credentials, JWT_SECRET_KEY, algorithms=[JWT_ALGORITHM])
     except JWTError as exc:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Token inválido o expirado") from exc
+
+
+def require_staff_role(claims: dict = Depends(get_current_claims)) -> dict:
+    if claims.get("role") not in {"admin", "agent"}:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Acceso denegado: se requiere rol 'agent' o 'admin'",
+        )
+    return claims
 
 
 def haversine_km(lat1: float, lng1: float, lat2: float, lng2: float) -> float:
@@ -47,6 +76,8 @@ def haversine_km(lat1: float, lng1: float, lat2: float, lng2: float) -> float:
 
 
 class BuildingCreateRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     name: str = Field(..., min_length=3, max_length=160)
     developer_name: str = Field(..., min_length=2, max_length=140)
     description: str = Field(..., min_length=10, max_length=1200)
@@ -65,6 +96,8 @@ class BuildingCreateRequest(BaseModel):
 
 
 class ApartmentCreateRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     building_id: str
     unit_number: str = Field(..., min_length=1, max_length=24)
     floor: int = Field(..., ge=1, le=80)
@@ -85,18 +118,32 @@ class ApartmentCreateRequest(BaseModel):
 
 
 class ApartmentStatusPatch(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     status: Literal["AVAILABLE", "RESERVED", "SOLD"]
 
 
 class InternalTransitionRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     expected_current_status: Literal["AVAILABLE", "RESERVED"] | None = None
     target_status: Literal["AVAILABLE", "RESERVED", "SOLD"]
 
 
 class BuildingInquiryCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     author_name: str = Field(..., min_length=2, max_length=120)
     author_email: str = Field(..., min_length=5, max_length=160)
     comment: str = Field(..., min_length=3, max_length=600)
+
+    @field_validator("author_name", "comment")
+    @classmethod
+    def reject_html_markup(cls, value: str) -> str:
+        cleaned = value.strip()
+        if "<" in cleaned or ">" in cleaned:
+            raise ValueError("No se permiten etiquetas HTML ni caracteres '<' o '>' en texto plano")
+        return cleaned
 
 
 @asynccontextmanager
@@ -112,13 +159,13 @@ async def lifespan(_: FastAPI):
 
 app = FastAPI(title="DomusGeo Catalog & Geospatial Service API", version="1.0.0", lifespan=lifespan)
 
-# Baseline PR #1: permissive wildcard CORS without SecurityHeadersMiddleware (SEC-06)
+app.add_middleware(SecurityHeadersMiddleware)
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=CORS_ALLOWED_ORIGINS,
     allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_methods=["GET", "POST", "PATCH", "OPTIONS"],
+    allow_headers=["Authorization", "Content-Type", "X-Correlation-ID"],
 )
 
 
@@ -247,11 +294,9 @@ def list_buildings(
 @app.post("/api/catalog/buildings", status_code=status.HTTP_201_CREATED)
 def create_building(
     payload: BuildingCreateRequest,
-    claims: dict = Depends(get_current_claims),
+    _claims: dict = Depends(require_staff_role),
     db: Session = Depends(get_db),
 ) -> dict:
-    if claims.get("role") not in {"admin", "agent"}:
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Solo asesores o administradores pueden crear edificios")
     bld = Building(
         name=payload.name.strip(),
         developer_name=payload.developer_name.strip(),
@@ -279,7 +324,10 @@ def get_building(building_id: str, db: Session = Depends(get_db)) -> dict:
     if not bld:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Edificio no encontrado")
     data = _serialize_building(bld)
-    data["apartments"] = [_serialize_apartment(a, include_building=False) for a in sorted(bld.apartments, key=lambda x: (-x.floor, x.unit_number))]
+    data["apartments"] = [
+        _serialize_apartment(a, include_building=False)
+        for a in sorted(bld.apartments, key=lambda x: (-x.floor, x.unit_number))
+    ]
     return data
 
 
@@ -305,10 +353,7 @@ def get_building_floors_matrix(building_id: str, db: Session = Depends(get_db)) 
             "apartments": units,
         })
 
-    return {
-        "building": _serialize_building(bld),
-        "floors": floors_list,
-    }
+    return {"building": _serialize_building(bld), "floors": floors_list}
 
 
 @app.get("/api/catalog/buildings/{building_id}/inquiries")
@@ -344,10 +389,9 @@ def create_building_inquiry(
     bld = db.query(Building).filter(Building.id == building_id).first()
     if not bld:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Edificio no encontrado")
-    # Baseline PR #1: comment stored without HTML markup rejection/sanitization (SEC-05)
     inq = BuildingInquiry(
         building_id=building_id,
-        author_name=payload.author_name.strip(),
+        author_name=payload.author_name,
         author_email=payload.author_email.strip().lower(),
         comment=payload.comment,
     )
@@ -374,11 +418,11 @@ def search_apartments(
     min_floor: int | None = None,
     max_floor: int | None = None,
     min_area: float | None = None,
-    typology: str | None = None,
-    orientation: str | None = None,
-    status: str | None = None,
-    # Baseline PR #1: accepts arbitrary str instead of strict Literal whitelist (SEC-05)
-    sort_by: str = "price_asc",
+    typology: Literal["STUDIO", "FLAT", "DUPLEX", "PENTHOUSE"] | None = None,
+    orientation: Literal["EXTERIOR_STREET", "PARK_VIEW", "INTERIOR", "PANORAMIC"] | None = None,
+    status: Literal["AVAILABLE", "RESERVED", "SOLD"] | None = None,
+    # Mitigación SEC-05 (PR #2): whitelist estricta tipada; valores arbitrarios reciben 422
+    sort_by: Literal["price_asc", "price_desc", "floor_desc", "floor_asc", "area_desc"] = "price_asc",
     db: Session = Depends(get_db),
 ) -> list[dict]:
     query = db.query(Apartment).join(Building)
@@ -412,18 +456,16 @@ def search_apartments(
         "floor_asc": Apartment.floor.asc(),
         "area_desc": Apartment.total_area_m2.desc(),
     }
-    query = query.order_by(sort_map.get(sort_by, Apartment.price_usd.asc()))
+    query = query.order_by(sort_map[sort_by])
     return [_serialize_apartment(a, include_building=True) for a in query.all()]
 
 
 @app.post("/api/catalog/apartments", status_code=status.HTTP_201_CREATED)
 def create_apartment(
     payload: ApartmentCreateRequest,
-    claims: dict = Depends(get_current_claims),
+    _claims: dict = Depends(require_staff_role),
     db: Session = Depends(get_db),
 ) -> dict:
-    if claims.get("role") not in {"admin", "agent"}:
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Solo asesores o administradores pueden crear departamentos")
     bld = db.query(Building).filter(Building.id == payload.building_id).first()
     if not bld:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Edificio destino no existe")
@@ -481,8 +523,8 @@ def get_apartment(apartment_id: str, db: Session = Depends(get_db)) -> dict:
 def update_apartment_status(
     apartment_id: str,
     payload: ApartmentStatusPatch,
-    # Baseline PR #1: only verifies authentication, missing role check for admin/agent (SEC-02 BFLA)
-    _claims: dict = Depends(get_current_claims),
+    # Mitigación SEC-02 (PR #2): RBAC estricto exigiendo rol 'admin' o 'agent'
+    _claims: dict = Depends(require_staff_role),
     db: Session = Depends(get_db),
 ) -> dict:
     apt = db.query(Apartment).filter(Apartment.id == apartment_id).first()

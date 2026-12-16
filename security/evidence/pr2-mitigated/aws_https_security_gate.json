@@ -1,0 +1,103 @@
+{
+  "timestamp_utc": "2026-12-16T02:03:59.939387+00:00",
+  "base_url": "https://18-216-95-189.sslip.io",
+  "mode": "security-gate (PR #2)",
+  "all_controls_mitigated": true,
+  "gate_passed": true,
+  "summary": {
+    "controls_total": 6,
+    "controls_passed": 6,
+    "controls_failed": 0,
+    "sast_findings": 0
+  },
+  "sast": {
+    "tool": "ruff --select S (Bandit SAST rules)",
+    "passed": true,
+    "findings_count": 0,
+    "findings": []
+  },
+  "controls": [
+    {
+      "id": "SEC-01",
+      "owasp": "API1:2023 - Broken Object Level Authorization (BOLA/IDOR)",
+      "cvss_v31": 8.1,
+      "severity": "HIGH",
+      "endpoint": "GET /api/sales/reservations/90beebb8-c3b7-425e-8fd4-c346fff4d4cb",
+      "expected_status": 403,
+      "actual_status": 403,
+      "pii_exposed_to_other_buyer": false,
+      "passed": true,
+      "evidence": "Control ownership activo: acceso cruzado bloqueado con 403 Forbidden."
+    },
+    {
+      "id": "SEC-02",
+      "owasp": "API5:2023 - Broken Function Level Authorization (BFLA)",
+      "cvss_v31": 7.5,
+      "severity": "HIGH",
+      "endpoint": "PATCH /api/catalog/apartments/7cbabee1-dba1-4a96-b001-68721ca78617/status",
+      "expected_status": 403,
+      "actual_status": 403,
+      "passed": true,
+      "evidence": "RBAC activo: rol 'buyer' rechazado con 403 Forbidden en mutación de inventario."
+    },
+    {
+      "id": "SEC-03",
+      "owasp": "API3:2023 - Broken Object Property Level Authorization (Mass Assignment)",
+      "cvss_v31": 8.8,
+      "severity": "HIGH",
+      "endpoint": "POST /api/auth/register",
+      "expected_status": 422,
+      "actual_status": 422,
+      "privileged_role_accepted": false,
+      "passed": true,
+      "evidence": "DTO estricto (extra='forbid'): propiedades privilegiadas/no declaradas rechazadas con 422."
+    },
+    {
+      "id": "SEC-04",
+      "owasp": "API2/API4:2023 - Unrestricted Login Attempts / Missing Rate Limiting",
+      "cvss_v31": 6.5,
+      "severity": "MEDIUM",
+      "endpoint": "POST /api/auth/login",
+      "expected_status": 429,
+      "observed_statuses": [
+        401,
+        401,
+        401,
+        401,
+        401,
+        429
+      ],
+      "retry_after_header": true,
+      "passed": true,
+      "evidence": "Rate limiting activo: bloqueo 429 Too Many Requests con cabecera Retry-After (secuencia=[401, 401, 401, 401, 401, 429])."
+    },
+    {
+      "id": "SEC-05",
+      "owasp": "A03:2021 - Unvalidated Dynamic Filter & Unsanitized Markup / Missing CSP",
+      "cvss_v31": 7.3,
+      "severity": "HIGH",
+      "endpoint": "GET /api/catalog/apartments?sort_by=... & POST /api/catalog/buildings/{id}/inquiries",
+      "sort_whitelist_status": 422,
+      "csp_present": true,
+      "raw_markup_stored": false,
+      "passed": true,
+      "evidence": "Whitelist tipada activa (422), etiquetas HTML neutralizadas/rechazadas y Content-Security-Policy presente."
+    },
+    {
+      "id": "SEC-06",
+      "owasp": "API8:2023 - Security Misconfiguration (Headers, Wildcard CORS & Perimeter WAF)",
+      "cvss_v31": 6.1,
+      "severity": "MEDIUM",
+      "endpoint": "GET /api/catalog/healthz",
+      "headers_observed": {
+        "x-content-type-options": "nosniff",
+        "x-frame-options": "DENY",
+        "referrer-policy": "strict-origin-when-cross-origin",
+        "access-control-allow-origin": ""
+      },
+      "waf_overlay_present": true,
+      "passed": true,
+      "evidence": "Hardening HTTP completo (nosniff, DENY, Referrer-Policy), CORS restringido y WAF ModSecurity configurado."
+    }
+  ]
+}
